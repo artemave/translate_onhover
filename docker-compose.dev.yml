@@ -11,6 +11,8 @@ services:
       - |
         yarn install --frozen-lockfile
         exec zsh
+    devices:
+      - /dev/kvm
     volumes:
       - node_modules:/workspace/node_modules
 

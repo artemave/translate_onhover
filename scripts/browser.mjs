@@ -1,19 +1,22 @@
-// Opens Chromium (default) or Firefox with the extension loaded, rebuilding on
-// every source change and reloading the extension after each rebuild.
-// Usage: node scripts/browser.mjs [chrome|firefox] [url...] (example.com by default)
+// Opens Chromium (default), Firefox or Firefox for Android in the emulator with
+// the extension loaded, rebuilding on every source change and reloading the
+// extension after each rebuild.
+// Usage: node scripts/browser.mjs [chrome|firefox|android] [url...] (example.com by default)
 import { spawn } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import webExt from 'web-ext'
+import { startEmulator, installFirefox, enableRemoteDebugging, showScreen, openUrl, serial, firefoxApk } from './android.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const [browser = 'chrome', ...args] = process.argv.slice(2)
 const urls = args.length ? args : ['https://example.com']
 
-if (!['chrome', 'firefox'].includes(browser)) {
-  throw new Error(`Unknown browser "${browser}" - expected chrome or firefox`)
+if (!['chrome', 'firefox', 'android'].includes(browser)) {
+  throw new Error(`Unknown browser "${browser}" - expected chrome, firefox or android`)
 }
 
 const buildPath = path.join(root, '.dev-build', browser)
@@ -80,10 +83,10 @@ if (browser === 'chrome') {
   for (const [i, url] of urls.entries()) {
     await (i === 0 ? page : await context.newPage()).goto(url, { waitUntil: 'commit' })
   }
-} else {
+} else if (browser === 'firefox') {
   // web-ext watches the build directory and reloads the extension itself.
   onRebuild = () => {}
-  const webExt = spawn('npx', [
+  const webExtProcess = spawn('npx', [
     'web-ext', 'run',
     '--source-dir', buildPath,
     '--firefox-profile', profilePath,
@@ -91,8 +94,35 @@ if (browser === 'chrome') {
     '--keep-profile-changes',
     ...urls.flatMap(url => ['--start-url', url]),
   ], { stdio: 'inherit', cwd: root })
-  webExt.on('exit', () => watching.close(() => {}))
+  webExtProcess.on('exit', () => watching.close(() => {}))
   // Ctrl-C reaches web-ext too (same process group); it shuts Firefox down
   // and exits, which ends this process via the handler above.
   process.on('SIGINT', () => {})
+} else {
+  onRebuild = () => {}
+  const emulator = await startEmulator()
+  await installFirefox()
+  await enableRemoteDebugging()
+  const screen = showScreen()
+  function cleanUp() {
+    screen.kill()
+    watching.close(() => {})
+    emulator.stop()
+  }
+
+  // Resolves once the extension is installed; web-ext restarts Firefox before
+  // installing it, so pages are opened only after that.
+  const runner = await webExt.cmd.run({
+    sourceDir: buildPath,
+    target: ['firefox-android'],
+    adbDevice: serial,
+    firefoxApk,
+  }, { shouldExitProgram: false }).catch(error => {
+    cleanUp()
+    throw error
+  })
+  runner.registerCleanup(cleanUp)
+  screen.on('exit', () => runner.exit())
+
+  for (const url of urls) await openUrl(url)
 }

@@ -33,6 +33,8 @@ In addition to the above, there is `yarn dev`. For as long as it is running, `di
 
 `yarn browser` (Chromium) and `yarn browser:firefox` open a browser with the extension loaded, rebuild on code changes and reload the extension after each rebuild. Open tabs need a reload to pick up content script changes. They open example.com, or the URLs given as arguments, e.g. `yarn browser https://mail.google.com`. Each browser keeps its profile in `.browser-profile/` and builds into `.dev-build/`, so both can run at once, alongside `yarn dev` or the tests.
 
+`yarn browser:android` does the same in Firefox for Android, on the Android emulator that the dev container (`Dockerfile.dev`) installs. The emulator needs the host's `/dev/kvm`. Its screen shows in a scrcpy window, where pressing and dragging the mouse acts as a finger: hold the button to long-press, drag to move the selection handles. The first run downloads and installs Firefox for Android and shows its welcome screens, which need tapping through once; the emulator keeps its state in `~/.cache/android`. Quitting (Ctrl-C, or closing the window) shuts the emulator down.
+
 ### Releasing
 
 See [docs/releasing.md](docs/releasing.md).

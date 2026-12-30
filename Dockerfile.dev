@@ -4,7 +4,30 @@ FROM dev-base:latest
 USER root
 
 RUN --mount=type=cache,id=dev-base-dnf,target=/var/cache/libdnf5,sharing=locked \
-  dnf -y install yarnpkg
+  dnf -y install yarnpkg java-25-openjdk-headless unzip libxkbfile libbsd libdecor
+
+# Android emulator for trying the extension in Firefox for Android (yarn browser:android).
+ENV ANDROID_HOME=/opt/android-sdk \
+  ANDROID_USER_HOME=/home/dev/.cache/android \
+  ANDROID_AVD_HOME=/home/dev/.cache/android/avd \
+  ANDROID_SYSTEM_IMAGE="system-images;android-36;default;x86_64"
+ENV PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:/opt/scrcpy
+
+# Command-line tools 20.0: the builds after it swap sdkmanager for the Android CLI, which downloads itself and collects usage metrics.
+RUN curl -fsSLo /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-14742923_latest.zip \
+  && echo '04453066b540409d975c676d781da1477479dde3761310f1a7eb92a1dfb15af7  /tmp/cmdline-tools.zip' | sha256sum -c \
+  && mkdir -p $ANDROID_HOME/cmdline-tools \
+  && unzip -q /tmp/cmdline-tools.zip -d $ANDROID_HOME/cmdline-tools \
+  && mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest \
+  && rm /tmp/cmdline-tools.zip \
+  && yes | sdkmanager --licenses > /dev/null \
+  && sdkmanager --install platform-tools emulator "$ANDROID_SYSTEM_IMAGE" > /dev/null
+
+RUN curl -fsSLo /tmp/scrcpy.tar.gz https://github.com/Genymobile/scrcpy/releases/download/v5.2/scrcpy-linux-x86_64-v5.2.tar.gz \
+  && echo 'b5a13b73dd82d39dd2816b68e28c2f1ef8944d116b29b21b7f0ffd4cda174a9d  /tmp/scrcpy.tar.gz' | sha256sum -c \
+  && mkdir /opt/scrcpy \
+  && tar -xzf /tmp/scrcpy.tar.gz -C /opt/scrcpy --strip-components=1 \
+  && rm /tmp/scrcpy.tar.gz
 
 USER dev
 
