@@ -1,5 +1,9 @@
 # CHANGELOG
 
+1.78
+  * On touch screens (e.g. Firefox for Android), translate a selection widened with the selection handles, not just the long-pressed word
+  * Show the translation of a touch selection below it, clear of the browser's Copy/Share menu
+
 1.77
   * Fix the Chrome Web Store rejecting 1.76; no other changes
 
